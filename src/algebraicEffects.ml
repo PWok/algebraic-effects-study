@@ -24,7 +24,15 @@ let parse_file fname =
 
 let parse s = 
   let lexbuf = Lexing.from_string s in
-  Parser.program Lexer.token lexbuf
+  try
+    Parser.program Lexer.token lexbuf
+  with 
+  | Parser.Error ->
+    Utils.report_error_pp
+      lexbuf.lex_start_p
+      lexbuf.lex_curr_p
+      "unexpected token `%s'"
+      (Lexing.lexeme lexbuf)
 
 
 let pipeline fname =
@@ -32,6 +40,13 @@ let pipeline fname =
   |> parse_file
   (* |> TypeCheck.check_program *)
   (* |> Eval.eval_program *)
+  |> Asteval.eval_prog
+
+let pipeline_str s =
+  s
+  |> parse
+  |> Asteval.eval_prog
+
 
 (* let _ =
   if Array.length Sys.argv <> 2 then

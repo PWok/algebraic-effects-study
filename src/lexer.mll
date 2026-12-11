@@ -12,7 +12,7 @@ let id_start = ['a'-'z' 'A'-'Z' '_']
 let id_char = ['a'-'z' 'A'-'Z' '0'-'9' '_']
 
 let ident = id_start id_char*
-let num   = ['-' '+']? ['0'-'9']+
+let num   =  ['0'-'9']+
 
 rule token = parse
   | whitespace+ { token lexbuf }
@@ -31,9 +31,12 @@ rule token = parse
   | "perform" { PERFORM }
   | "true"    { TRUE }
   | "false"   { FALSE }
+  | "=="      { DOUBLEEQ }
+  | "<>"      { NEQ }
   | "="       { EQ }
   | "+"       { PLUS }
   | "-"       { MINUS }
+  | "*"       { MULT }
   | "->"      { ARROW }
   | "|"       { BAR }
   | "("       { LPAREN }

@@ -1,7 +1,7 @@
 %token <string> IDENT
 %token <int> NUM
 %token RETURN HANDLER WITH HANDLE DO IN IF THEN ELSE FUN PERFORM
-%token PLUS MINUS
+%token PLUS MINUS MULT DOUBLEEQ NEQ
 %token TRUE FALSE
 %token EQ 
 %token ARROW BAR
@@ -145,5 +145,8 @@ op_data:
 
 %inline
 binop:
-  | PLUS  { "+"  }
-  | MINUS { "-"  }
+  | PLUS     { "+"  }
+  | MINUS    { "-"  }
+  | MULT     { "*"  }
+  | DOUBLEEQ { "==" }
+  | NEQ      { "<>" }
