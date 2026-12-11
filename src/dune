@@ -1,0 +1,9 @@
+
+; (executable
+(library
+ (public_name algebraic-effects)
+ (name algebraicEffects))
+
+(ocamllex lexer)
+(menhir (modules parser))
+

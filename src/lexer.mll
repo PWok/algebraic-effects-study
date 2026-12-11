@@ -1,0 +1,55 @@
+(** Lexer *)
+
+{
+
+open Parser
+
+}
+
+let whitespace = ['\011'-'\r' '\t' ' ']
+
+let id_start = ['a'-'z' 'A'-'Z' '_']
+let id_char = ['a'-'z' 'A'-'Z' '0'-'9' '_']
+
+let ident = id_start id_char*
+let num   = ['-' '+']? ['0'-'9']+
+
+rule token = parse
+  | whitespace+ { token lexbuf }
+  | "\n" { Lexing.new_line lexbuf; token lexbuf }
+  | "//" [^ '\n']* { token lexbuf }
+  | "return"  { RETURN }
+  | "handler" { HANDLER }
+  | "with"    { WITH }
+  | "handle"  { HANDLE }
+  | "do"      { DO }
+  | "in"      { IN }
+  | "if"      { IF }
+  | "then"    { THEN }
+  | "else"    { ELSE }
+  | "fun"     { FUN }
+  | "perform" { PERFORM }
+  | "true"    { TRUE }
+  | "false"   { FALSE }
+  | "="       { EQ }
+  | "+"       { PLUS }
+  | "-"       { MINUS }
+  | "->"      { ARROW }
+  | "|"       { BAR }
+  | "("       { LPAREN }
+  | ")"       { RPAREN }
+(*   | "{"       { LBRACE }
+  | "}"       { RBRACE } *)
+  | ";"       { SEMICOLON }
+  | ","       { COMMA }
+  | "."       { DOT }
+  | ident as x { IDENT x }
+  | num as x   { NUM (int_of_string x) }
+  | eof  { EOF }
+  | _ as c {
+      Utils.report_error_pp
+        lexbuf.lex_start_p
+        lexbuf.lex_curr_p
+        "Unexpected character: '%s'"
+        (Char.escaped c)
+    }
