@@ -17,7 +17,7 @@ type opname = string
 type comp = comp_data node
 and comp_data =
   | CRet    of value
-  | COpCall of op * value * var * comp
+  | COpCall of op * value
   | CSeq    of var * comp * comp
   | CIf     of value * comp * comp
   | CApp    of value * value

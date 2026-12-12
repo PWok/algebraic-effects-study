@@ -37,6 +37,13 @@ let report_error (node : 'a Ast.node) fmt =
   report_error_pp node.start_pos node.end_pos fmt
 
 
-let fresh_var= 
+let fresh_var = 
   let r = ref 0 in
   fun () -> incr r; "#var" ^ string_of_int !r
+
+let make_node (data: 'a) (start: _ Ast.node) (tail: _ Ast.node) : 'a Ast.node= 
+  {
+    data = data;
+    start_pos = start.start_pos;
+    end_pos = tail.end_pos;
+  }

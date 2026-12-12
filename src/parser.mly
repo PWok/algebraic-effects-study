@@ -1,4 +1,4 @@
-%token <string> IDENT
+%token <string> IDENT CIDENT
 %token <int> NUM
 %token RETURN HANDLER WITH HANDLE DO IN IF THEN ELSE FUN PERFORM
 %token PLUS MINUS MULT NEQ
@@ -7,7 +7,7 @@
 %token ARROW BAR
 %token LPAREN RPAREN 
 // %token LBRACE RBRACE
-%token SEMICOLON COMMA DOT
+%token SEMICOLON COMMA
 %token EOF
 
 %start <Ast.program> program
@@ -15,7 +15,7 @@
 %nonassoc IN ELSE HANDLE
 %right ARROW
 %nonassoc EQ
-%nonassoc NEQ DOUBLEEQ
+%nonassoc NEQ
 %left PLUS MINUS
 %left MULT
 
@@ -23,13 +23,8 @@
 %{
 
 open Ast
+open Utils
 
-let make_node data start tail = 
-  {
-    data = data;
-    start_pos = start.start_pos;
-    end_pos = tail.end_pos;
-  }
 
 
 let return_unit c = 
@@ -51,9 +46,9 @@ let return_unit c =
   }
 
 let desugar_binop (c1 : comp) (bop : value) (c2 : comp) : comp_data =
-  let x1 = Utils.fresh_var () in
-  let x2 = Utils.fresh_var () in
-  let f  = Utils.fresh_var () in
+  let x1 = fresh_var () in
+  let x2 = fresh_var () in
+  let f  = fresh_var () in
   let x1_node = make_node (VVar x1) c1 c1 in
   let x2_node = make_node (VVar x2) c2 c2 in
   let f_node  = make_node (VVar f) c1 bop in
@@ -109,7 +104,8 @@ comp_open_data:
   ;
 
 comp_closed_data:
-  | PERFORM o=op LPAREN v=value SEMICOLON y=IDENT DOT c=comp RPAREN { COpCall(o, v, y, c) }
+  | PERFORM LPAREN o=op  v=value RPAREN { COpCall(o, v) }
+  | PERFORM o=op { COpCall(o, make_node (VUnit) o o ) }
   | v1=node(value_simple_data) v2=node(value_simple_data) { CApp(v1, v2) }
   | LPAREN c=comp_data RPAREN { c }
   ;
@@ -176,7 +172,7 @@ op:
   ;
 
 op_data:
-  | x = IDENT { Op x }
+  | x = CIDENT { Op x }
   ;
 
 

@@ -113,8 +113,10 @@ let rec eval_cps (c: comp) (env: env) (ret_cont: ret_cont) (eff_cont: eff_cont) 
       k_eff { ef with cont = wrap_cont }
     in
     eval_cps c1 env (seq_ret ret_cont eff_cont) (seq_eff ret_cont eff_cont)
-  | COpCall(op, v, y, cont) ->
+  | COpCall(op, v) ->
     let argv = eval_value v env in
+    let y = Utils.fresh_var () in
+    let cont = Utils.make_node (CRet (Utils.make_node (VVar y) op v)) op v in
     let resume_cont rv' k_ret k_eff =
       eval_cps cont (StrMap.add y rv' env) k_ret k_eff
     in
@@ -148,7 +150,7 @@ let rec eval_cps (c: comp) (env: env) (ret_cont: ret_cont) (eff_cont: eff_cont) 
 let rec top_eff_cont (ef : effect_info) : comp_result =
   let Op op_name = ef.op_node.data in
   match op_name with
-  | "print" ->
+  | "Print" ->
       Printf.printf "%s\n%!" (string_of_rvalue ef.argv);
       ef.cont RUnit (fun rv -> Done rv) top_eff_cont
   | _ ->

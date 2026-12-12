@@ -9,9 +9,11 @@ open Parser
 let whitespace = ['\011'-'\r' '\t' ' ']
 
 let id_start = ['a'-'z' 'A'-'Z' '_']
+let cid_start = ['A'-'Z']
 let id_char = ['a'-'z' 'A'-'Z' '0'-'9' '_']
 
 let ident = id_start id_char*
+let cident = cid_start id_char*
 let num   =  ['0'-'9']+
 
 rule token = parse
@@ -44,7 +46,7 @@ rule token = parse
   | "}"       { RBRACE } *)
   | ";"       { SEMICOLON }
   | ","       { COMMA }
-  | "."       { DOT }
+  | cident as x { CIDENT x }
   | ident as x { IDENT x }
   | num as x   { NUM (int_of_string x) }
   | eof  { EOF }
