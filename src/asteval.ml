@@ -10,6 +10,7 @@ type rvalue =
   | RNum of int
   | RPair of rvalue * rvalue
   | RClosure of var * comp * env
+  | RRecClosure of string * string * comp * env
   | RMetaFunc of (rvalue -> rvalue)
   | RHandler of (var * comp) option * handler_env * env
   | RCont of resume_cont
@@ -41,6 +42,7 @@ let rec string_of_rvalue (rv : rvalue) : string =
   | RPair (v1, v2) ->
       Printf.sprintf "(%s, %s)" (string_of_rvalue v1) (string_of_rvalue v2)
   | RClosure _ -> "<closure>"
+  | RRecClosure _ -> "<rec closure>"
   | RMetaFunc _ -> "<meta function>"
   | RHandler _ -> "<handler>"
   | RCont _ -> "<cont>"
@@ -98,6 +100,9 @@ let rec eval_cps (c: comp) (env: env) (ret_cont: ret_cont) (eff_cont: eff_cont) 
     begin match rv1 with
       | RClosure (x, body, clos_env) ->
         eval_cps body (StrMap.add x rv2 clos_env) ret_cont eff_cont
+      | RRecClosure (f, x, body, clos_env) ->
+        let body_env = clos_env |> StrMap.add f rv1 |> StrMap.add x rv2 in
+        eval_cps body body_env ret_cont eff_cont
       | RCont k_fn ->
         k_fn rv2 ret_cont eff_cont
       | RMetaFunc mf ->
@@ -115,6 +120,10 @@ let rec eval_cps (c: comp) (env: env) (ret_cont: ret_cont) (eff_cont: eff_cont) 
       k_eff { ef with cont = wrap_cont }
     in
     eval_cps c1 env (seq_ret ret_cont eff_cont) (seq_eff ret_cont eff_cont)
+  | CLetRec(f, x, c1, c2) ->
+    let f_clo = RRecClosure(f, x, c1, env) in
+    let env' = StrMap.add f f_clo env in
+    eval_cps c2 env' ret_cont eff_cont
   | COpCall(op, v) ->
     let argv = eval_value v env in
     let y = Utils.fresh_var () in
@@ -181,6 +190,17 @@ let builtins = StrMap.of_list [
     | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
     )));
   ("=", RMetaFunc (fun n -> RMetaFunc (fun m -> RBool(n = m))));
+  ("<>", RMetaFunc (fun n -> RMetaFunc (fun m -> RBool(n <> m))));
+  ("fst", RMetaFunc (fun x -> 
+    match x with 
+    | RPair(rv, _) -> rv
+    | _ -> Utils.report_error_no_pos "builtins error -- applied fst to not-pair (%s)" (string_of_rvalue x)
+    ));
+  ("snd", RMetaFunc (fun x -> 
+    match x with 
+    | RPair(_, rv) -> rv
+    | _ -> Utils.report_error_no_pos "builtins error -- applied snd to not-pair (%s)" (string_of_rvalue x)
+    ));
 ]
 
 

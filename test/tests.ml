@@ -77,8 +77,8 @@ expect_output "Test 4a (pythagorean triples)" ~expected:expected_triples {|
   )
 |};;
 
-(* Test 4b: pythagorean triples *)
-expect_output "Test 4b (pythagorean triples)" ~expected:expected_triples {|
+(* Test 4b: pythagorean triples with sugared binops *)
+expect_output "Test 4b (pythagorean triples with sugared binops)" ~expected:expected_triples {|
   with (handler
     | Num(s; k) ->
         let _ = k 1 in
@@ -105,6 +105,33 @@ expect_output "Test 4b (pythagorean triples)" ~expected:expected_triples {|
     else 
       return ()
   )
+|};;
+
+(* Test 4c: pythagorean triples with sugared binops and recursion *)
+expect_output "Test 4c (pythagorean triples with sugared binops and recursion)" ~expected:expected_triples {|
+  (fun max_n ->
+    with (handler
+      | Num(s; k) ->
+        let rec next n =
+          let b = (n = max_n) in
+          if b then k n 
+          else
+          let _ = k n in
+          let incn = n+1 in
+          next incn
+        in
+        next 1       
+    ) handle (
+      let a = perform Num in
+      let b = perform Num in
+      let c = perform Num in
+      let eq = (a*a + b*b = c*c) in
+      if eq then
+        perform (Print (a, (b, c))) 
+      else 
+        return ()
+    )
+  ) 14
 |};;
 
 (* Test 5: single resume *)
@@ -189,6 +216,90 @@ expect_output "Test 9 (global definitions)" ~expected:"1\n2\n3" {|
   1+2
   let _ = return 7
 |};;
+
+(* Test 10: simple recursion -- factorial *)
+expect_output "Test 10: (simple recursion)" ~expected:"120" {|
+  let rec factorial n =
+    let b = (n = 0 ) in 
+    if b then return 1
+    else 
+    let de_n = n-1 in
+    let fc = factorial de_n in
+    let n = n * fc in
+    return n
+  in
+  let fc = factorial 5 in
+  perform (Print fc)
+|};;
+
+
+
+(* Test 11: branching recursion -- fibonacci *)
+expect_output "Test 11 (branching recursion)" ~expected:"13" {|
+  let rec fib n =
+    let b0 = (n = 0) in
+    if b0 then return 0
+    else
+      let b1 = (n = 1) in
+      if b1 then return 1
+      else
+        let n1 = n - 1 in
+        let f1 = fib n1 in
+        let n2 = n - 2 in
+        let f2 = fib n2 in
+        let res = f1 + f2 in
+        return res
+  in
+  let res = fib 7 in
+  perform (Print res)
+|};;
+
+(* Test 12: recursion with effect handler *)
+expect_output "Test 12 (recursion with effect handler)" ~expected:"10" {|
+  let res =
+    with (handler
+    | Add(x; k) ->
+        let rest = k () in
+        let total = x + rest in
+        return total
+    ) handle (
+      let rec sum_to n =
+        let b = (n = 0) in
+        if b then return 0
+        else
+          let _ = perform (Add n) in
+          let prev = n - 1 in
+          sum_to prev
+      in
+      sum_to 4
+    )
+  in
+  perform (Print res)
+|};;
+
+expect_output "Test 13 (handle return)" ~expected:"15" {|
+  let res =
+    with (handler
+    | return x -> return (x, 0)
+    | Add(y; k) ->
+      let res = k () in
+      let x = fst res in
+      let acc = snd res in
+      let sum = y + acc in
+      return (x, sum)
+    ) handle (
+      let _ = perform (Add 1) in
+      let _ = perform (Add 2) in
+      let _ = perform (Add 3) in
+      let _ = perform (Add 4) in
+      perform (Add 5)
+    )
+  in
+  let n = snd res in
+  perform (Print n)
+|};;
+
+
 
 let () =
   Printf.printf "\nResults: %s, %s\n"

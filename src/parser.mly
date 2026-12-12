@@ -1,6 +1,6 @@
 %token <string> IDENT CIDENT
 %token <int> NUM
-%token RETURN HANDLER WITH HANDLE LET IN IF THEN ELSE FUN PERFORM
+%token RETURN HANDLER WITH HANDLE LET REC IN IF THEN ELSE FUN PERFORM
 %token PLUS MINUS MULT NEQ
 %token TRUE FALSE
 %token EQ 
@@ -64,6 +64,7 @@ let desugar_binop (c1 : comp) (bop : value) (c2 : comp) : comp_data =
 
 type global_def = 
   | DSeq of var * comp 
+  | DLetRec of var * var * comp
   | DComp of comp
 
 
@@ -72,10 +73,12 @@ let make_seq (defs: global_def list) (u: comp) =
     fun def acc ->
       match def with
       | DComp c ->
-          let x = ignore_var () in
-          make_node (CSeq (x, c, acc)) c acc
-      | DSeq (x, c) ->
-          make_node (CSeq (x, c, acc)) c acc
+        let x = ignore_var () in
+        make_node (CSeq(x, c, acc)) c acc
+      | DSeq(x, c) ->
+        make_node (CSeq(x, c, acc)) c acc
+      | DLetRec(f, x, c) ->
+        make_node (CLetRec(f, x, c, acc)) c acc
     ) defs u
 
 %}
@@ -107,6 +110,7 @@ structure:
   ;
 structure_tail:
   | LET x=IDENT EQ c1=comp s=structure_tail { DSeq(x, c1) :: s }
+  | LET REC f=IDENT x=IDENT c1=comp s=structure_tail { DLetRec(f, x, c1) :: s }
   | SEMISEMI s=structure { s }
   | EOF                  { [] }
   ;
@@ -128,6 +132,7 @@ comp_open_data:
   | RETURN v=value { CRet(v) }
   | WITH v=value HANDLE c=comp { CHandle(v, c) }
   | LET x=IDENT EQ c1=comp IN c2=comp { CSeq(x, c1, c2) }
+  | LET REC f=IDENT x=IDENT EQ c1=comp IN c2=comp { CLetRec(f, x, c1, c2) }
   | IF v=value THEN c1=comp ELSE c2=comp { CIf(v, c1, c2) }
   ;
 

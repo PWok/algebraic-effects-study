@@ -19,6 +19,7 @@ and comp_data =
   | CRet    of value
   | COpCall of op * value
   | CSeq    of var * comp * comp
+  | CLetRec of var * var * comp * comp
   | CIf     of value * comp * comp
   | CApp    of value * value
   | CHandle of value * comp
