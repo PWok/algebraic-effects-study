@@ -31,6 +31,8 @@ and resume_cont = rvalue -> ret_cont -> eff_cont -> comp_result
 and env = rvalue StrMap.t
 
 
+(* TODO: evaluator should throw different Exception types then parser... *)
+
 let rec string_of_rvalue (rv : rvalue) : string =
   match rv with
   | RUnit -> "()"
@@ -164,19 +166,19 @@ let builtins = StrMap.of_list [
     (* Printf.eprintf "builtin %s, %s\n" (string_of_rvalue n) (string_of_rvalue m); *)
     match n, m with 
     | RNum(n'), RNum(m') -> RNum(n' + m')
-    | _ -> failwith "builtins error -- applied a builtin to ill-typed value"
+    | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
     )));
   ("-", RMetaFunc (fun n -> RMetaFunc (fun m ->
     (* Printf.eprintf "builtin %s, %s\n" (string_of_rvalue n) (string_of_rvalue m); *)
     match n, m with 
     | RNum(n'), RNum(m') -> RNum(n' - m')
-    | _ -> failwith "builtins error -- applied a builtin to ill-typed value"
+    | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
     )));
   ("*", RMetaFunc (fun n -> RMetaFunc (fun m ->
     (* Printf.eprintf "builtin %s, %s\n" (string_of_rvalue n) (string_of_rvalue m); *)
     match n, m with 
     | RNum(n'), RNum(m') -> RNum(n' * m')
-    | _ -> failwith "builtins error -- applied a builtin to ill-typed value"
+    | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
     )));
   ("=", RMetaFunc (fun n -> RMetaFunc (fun m -> RBool(n = m))));
 ]
@@ -191,6 +193,6 @@ let init_env =
 let eval_prog (p: program) : rvalue = 
   match eval_cps p init_env (fun rv -> Done rv) top_eff_cont with
   | Done r -> r
-  | Effect _ -> failwith "returned with unhandled effect"
+  | Effect _ -> Utils.report_error p "returned with unhandled effect"
 
   

@@ -1,8 +1,8 @@
 open AlgebraicEffects;;
+#use "./test/testUtils.ml";;
 
-(* should first print 2 then 1 *)
-print_endline "Test 1 (reverse print): expected behaviour: should first print 2 then 1";;
-let p = {|
+(* Test 1: reverse print *)
+expect_output "Test 1 (reverse print)" ~expected:"2\n1" {|
   let res =
     with (handler
     | Print(s; k) ->
@@ -14,39 +14,37 @@ let p = {|
     ) 
   in
   return res
-|} in
-pipeline_str p;;
-print_endline "";;
+|};;
 
+(* Test 2: boolean flip *)
+expect_output "Test 2 (boolean flip)" ~expected:"true\nfalse" {|
+  with (handler
+    | Flip(s; k) -> 
+      let _ = k true in
+      k false
+  ) handle (
+    let b = perform Flip in
+    perform (Print b)
+  )
+|};;
 
-(* should first print true then false *)
-print_endline "Test 2 (boolean flip): expected behaviour: should first print true then false";;
-let p = {|
-with (handler
-  | Flip(s; k) -> 
-    let _ = k true in
-    k false
-) handle (
-  let b = perform Flip in
-  perform (Print b)
-)
-|} in
-pipeline_str p;;
-print_endline "";;
+(* Test 3: arithmetic precedence *)
+expect_output "Test 3 (arithmetic precedence)" ~expected:"18" {|
+  let x = 1 + 2 + 3 * (6-1) in
+  perform (Print x)
+|};;
 
+let expected_triples =
+  "(3, (4, 5))\n\
+   (4, (3, 5))\n\
+   (5, (12, 13))\n\
+   (6, (8, 10))\n\
+   (8, (6, 10))\n\
+   (12, (5, 13))"
+;;
 
-(* should print 18 *)
-print_endline "Test 3 (arithmetic precedence): expected behaviour: should print 18";;
-{|
-let x = 1 + 2 + 3 * (6-1) in
-perform (Print x)
-|} |> pipeline_str;;
-print_endline "";;
-
-
-(* should list pythogorean triples up to 14 *)
-print_endline "Test 4a (pythagorean triples): expected behaviour: should list pythogorean triples up to 14";;
-let p = {|
+(* Test 4a: pythagorean triples *)
+expect_output "Test 4a (pythagorean triples)" ~expected:expected_triples {|
   with (handler
     | Num(s; k) ->
         let _ = k 1 in
@@ -77,13 +75,10 @@ let p = {|
     else 
       return ()
   )
-|} in
-pipeline_str p;;
-print_endline "";;
+|};;
 
-(* should list pythogorean triples up to 14 *)
-print_endline "Test 4b (pythagorean triples): expected behaviour: should list pythogorean triples up to 14";;
-let p = {|
+(* Test 4b: pythagorean triples *)
+expect_output "Test 4b (pythagorean triples)" ~expected:expected_triples {|
   with (handler
     | Num(s; k) ->
         let _ = k 1 in
@@ -110,14 +105,10 @@ let p = {|
     else 
       return ()
   )
-|} in
-pipeline_str p;;
-print_endline "";;
+|};;
 
-
-(* should print 10 once *)
-print_endline "Test 5 (single resume): expected behaviour: should print 10 once";;
-let p = {|
+(* Test 5: single resume *)
+expect_output "Test 5 (single resume)" ~expected:"10" {|
   let res =
     with (handler
     | Foo(u; k) -> k 10
@@ -126,14 +117,10 @@ let p = {|
     )
   in
   perform (Print res)
-|} in
-pipeline_str p;;
-print_endline "";;
+|};;
 
-
-(* should print 11 once *)
-print_endline "Test 6 (nested handlers): expected behaviour: should print 11 once";;
-let p = {|
+(* Test 6: nested handlers *)
+expect_output "Test 6 (nested handlers)" ~expected:"11" {|
   let res =
     with (handler
     | OpA(u; k) -> k 10
@@ -147,14 +134,10 @@ let p = {|
     )
   in
   perform (Print res)
-|} in
-pipeline_str p;;
-print_endline "";;
+|};;
 
-
-(* should print 21 once *)
-print_endline "Test 7 (return clause): expected behaviour: should print 21 once";;
-let p = {|
+(* Test 7: return clause *)
+expect_output "Test 7 (return clause)" ~expected:"21" {|
   let res =
     with (handler
     | return x -> let x2 = x * 2 in return x2
@@ -167,14 +150,10 @@ let p = {|
     )
   in
   perform (Print res)
-|} in
-pipeline_str p;;
-print_endline "";;
+|};;
 
-
-(* should print 99 once *)
-print_endline "Test 8 (handler scoping): expected behaviour: should print 99 once";;
-let p = {|
+(* Test 8: handler scoping *)
+expect_output "Test 8 (handler scoping)" ~expected:"99" {|
   let res =
     with (handler
     | Foo(u; k) ->
@@ -189,6 +168,30 @@ let p = {|
     )
   in
   perform (Print res)
-|} in
-pipeline_str p;;
-print_endline "";;
+|};;
+
+(* Test 9: global definitions *)
+expect_output "Test 9 (global definitions)" ~expected:"1\n2\n3" {|
+  ;;
+  let a = return 1 in return a
+  let id = return (fun x -> return x)
+  let x =
+    let b = return 1 in
+    return b
+  ;;
+  id
+  true;;
+  perform (Print x)
+  let y = 1+1
+  let z = return 3;;
+  perform (Print y);;
+  perform (Print z);;
+  1+2
+  let _ = return 7
+|};;
+
+let () =
+  Printf.printf "\nResults: %s, %s\n"
+    (green (Printf.sprintf "%d passed" !passed))
+    (if !failed = 0 then dim "0 failed" else red (Printf.sprintf "%d failed" !failed))
+;;

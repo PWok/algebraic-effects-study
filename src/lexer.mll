@@ -44,6 +44,7 @@ rule token = parse
   | ")"       { RPAREN }
 (*   | "{"       { LBRACE }
   | "}"       { RBRACE } *)
+  | ";;"      { SEMISEMI }
   | ";"       { SEMICOLON }
   | ","       { COMMA }
   | cident as x { CIDENT x }

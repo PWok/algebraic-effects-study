@@ -41,6 +41,8 @@ let fresh_var =
   let r = ref 0 in
   fun () -> incr r; "#var" ^ string_of_int !r
 
+let ignore_var () = "#ignore_this#"
+
 let make_node (data: 'a) (start: _ Ast.node) (tail: _ Ast.node) : 'a Ast.node= 
   {
     data = data;

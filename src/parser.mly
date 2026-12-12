@@ -7,7 +7,7 @@
 %token ARROW BAR
 %token LPAREN RPAREN 
 // %token LBRACE RBRACE
-%token SEMICOLON COMMA
+%token SEMICOLON COMMA SEMISEMI
 %token EOF
 
 %start <Ast.program> program
@@ -61,6 +61,23 @@ let desugar_binop (c1 : comp) (bop : value) (c2 : comp) : comp_data =
     )) c1 c2
   )
 
+
+type global_def = 
+  | DSeq of var * comp 
+  | DComp of comp
+
+
+let make_seq (defs: global_def list) (u: comp) = 
+  List.fold_right (
+    fun def acc ->
+      match def with
+      | DComp c ->
+          let x = ignore_var () in
+          make_node (CSeq (x, c, acc)) c acc
+      | DSeq (x, c) ->
+          make_node (CSeq (x, c, acc)) c acc
+    ) defs u
+
 %}
 
 %%
@@ -75,16 +92,27 @@ node(data):
     }
   ;
 
-/* program:
-  | defs=list(node(def)) u=node(eof) { make_seq defs u }
-  ; */
-
 program:
-  | c = comp EOF { return_unit c }
-
-def:
-  | LET x=IDENT EQ c1=comp IN c2=comp { CSeq(x, c1, c2) }
+  | defs=structure {
+      let v = { data = VUnit; start_pos = $endpos; end_pos = $endpos } in
+      let u = make_node (CRet v) v v in
+      make_seq defs u
+    }
   ;
+
+
+structure:
+  | c=comp s=structure_tail { DComp(c) :: s }
+  | s=structure_tail   { s }
+  ;
+structure_tail:
+  | LET x=IDENT EQ c1=comp s=structure_tail { DSeq(x, c1) :: s }
+  | SEMISEMI s=structure { s }
+  | EOF                  { [] }
+  ;
+
+/* program:
+  | c = comp EOF { return_unit c } */
 
 comp:
   | c = node(comp_data) { c }
@@ -99,7 +127,7 @@ comp_data:
 comp_open_data:
   | RETURN v=value { CRet(v) }
   | WITH v=value HANDLE c=comp { CHandle(v, c) }
-  | d = def { d }
+  | LET x=IDENT EQ c1=comp IN c2=comp { CSeq(x, c1, c2) }
   | IF v=value THEN c1=comp ELSE c2=comp { CIf(v, c1, c2) }
   ;
 
@@ -183,3 +211,4 @@ binop:
   | MULT     { VVar "*"  }
   | EQ       { VVar "=" }
   | NEQ      { VVar "<>" }
+  ;
