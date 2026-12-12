@@ -1,4 +1,4 @@
-open AlgebraicEffects;;
+open Aelib;;
 #use "./test/testUtils.ml";;
 
 (* Test 1: reverse print *)
@@ -277,7 +277,7 @@ expect_output "Test 12 (recursion with effect handler)" ~expected:"10" {|
   perform (Print res)
 |};;
 
-expect_output "Test 13 (handle return)" ~expected:"15" {|
+expect_output "Test 13a (handle return)" ~expected:"15" {|
   let res =
     with (handler
     | return x -> return (x, 0)
@@ -299,6 +299,27 @@ expect_output "Test 13 (handle return)" ~expected:"15" {|
   perform (Print n)
 |};;
 
+expect_output "Test 13b (handle return with strings)" ~expected:"\"12345\"" {|
+  let res =
+    with (handler
+    | return x -> return (x, "")
+    | Print(s; k) ->
+      let res = k () in
+      let x = fst res in
+      let acc = snd res in
+      let sum = s ^ acc in
+      return (x, sum)
+    ) handle (
+      let _ = perform (Print "1") in
+      let _ = perform (Print "2") in
+      let _ = perform (Print "3") in
+      let _ = perform (Print "4") in
+      perform (Print "5")
+    )
+  in
+  let n = snd res in
+  perform (Print n)
+|};;
 
 
 let () =

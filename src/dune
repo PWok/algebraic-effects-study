@@ -2,8 +2,14 @@
 ; (executable
 (library
  (public_name algebraic-effects)
- (name algebraicEffects))
+ (name aelib)
+ (modules :standard \ main)
+ )
 
 (ocamllex lexer)
 (menhir (modules parser))
 
+(executable
+ (name main)
+ (modules main)
+ (libraries aelib))

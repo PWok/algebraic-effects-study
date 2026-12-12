@@ -8,6 +8,7 @@ type rvalue =
   | RUnit
   | RBool of bool
   | RNum of int
+  | RString of string
   | RPair of rvalue * rvalue
   | RClosure of var * comp * env
   | RRecClosure of string * string * comp * env
@@ -39,6 +40,7 @@ let rec string_of_rvalue (rv : rvalue) : string =
   | RUnit -> "()"
   | RBool b -> string_of_bool b
   | RNum n -> string_of_int n
+  | RString s -> "\"" ^ s ^ "\""
   | RPair (v1, v2) ->
       Printf.sprintf "(%s, %s)" (string_of_rvalue v1) (string_of_rvalue v2)
   | RClosure _ -> "<closure>"
@@ -72,6 +74,7 @@ let rec eval_value (v: value) (env: env) =
   | VUnit -> RUnit
   | VBool b -> RBool b
   | VNum x -> RNum x
+  | VStr s -> RString s
   | VPair(v1, v2) -> RPair (eval_value v1 env, eval_value v2 env)
   | VLam(x, c) -> RClosure(x, c, env)
   | VHandler h -> transform_handler h env  
@@ -172,19 +175,16 @@ let rec top_eff_cont (ef : effect_info) : comp_result =
 
 let builtins = StrMap.of_list [
   ("+", RMetaFunc (fun n -> RMetaFunc (fun m ->
-    (* Printf.eprintf "builtin %s, %s\n" (string_of_rvalue n) (string_of_rvalue m); *)
     match n, m with 
     | RNum(n'), RNum(m') -> RNum(n' + m')
     | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
     )));
   ("-", RMetaFunc (fun n -> RMetaFunc (fun m ->
-    (* Printf.eprintf "builtin %s, %s\n" (string_of_rvalue n) (string_of_rvalue m); *)
     match n, m with 
     | RNum(n'), RNum(m') -> RNum(n' - m')
     | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
     )));
   ("*", RMetaFunc (fun n -> RMetaFunc (fun m ->
-    (* Printf.eprintf "builtin %s, %s\n" (string_of_rvalue n) (string_of_rvalue m); *)
     match n, m with 
     | RNum(n'), RNum(m') -> RNum(n' * m')
     | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
@@ -201,6 +201,11 @@ let builtins = StrMap.of_list [
     | RPair(_, rv) -> rv
     | _ -> Utils.report_error_no_pos "builtins error -- applied snd to not-pair (%s)" (string_of_rvalue x)
     ));
+  ("^", RMetaFunc (fun n -> RMetaFunc (fun m ->
+    match n, m with 
+    | RString x, RString y -> RString (x^y)
+    | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
+    )));
 ]
 
 

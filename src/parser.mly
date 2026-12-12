@@ -1,7 +1,8 @@
 %token <string> IDENT CIDENT
+%token <string> STRING
 %token <int> NUM
 %token RETURN HANDLER WITH HANDLE LET REC IN IF THEN ELSE FUN PERFORM
-%token PLUS MINUS MULT NEQ
+%token PLUS MINUS MULT NEQ CARET
 %token TRUE FALSE
 %token EQ 
 %token ARROW BAR
@@ -16,6 +17,7 @@
 %right ARROW
 %nonassoc EQ
 %nonassoc NEQ
+%left CARET
 %left PLUS MINUS
 %left MULT
 
@@ -173,10 +175,11 @@ value_data:
 
 value_simple_data:
   | LPAREN RPAREN { VUnit }
-  | TRUE  { VBool true }
-  | FALSE { VBool false }
-  | n = NUM { VNum n }
-  | x = IDENT { VVar x }
+  | TRUE          { VBool true }
+  | FALSE         { VBool false }
+  | n = NUM       { VNum n }
+  | x = IDENT     { VVar x }
+  | s = STRING    { VStr s }
   | LPAREN h = handler RPAREN { VHandler h }
   | LPAREN v = value_data RPAREN { v } 
   | LPAREN v1 = value COMMA v2=value RPAREN { VPair(v1, v2) } 
@@ -214,6 +217,7 @@ binop:
   | PLUS     { VVar "+"  }
   | MINUS    { VVar "-"  }
   | MULT     { VVar "*"  }
-  | EQ       { VVar "=" }
+  | EQ       { VVar "="  }
   | NEQ      { VVar "<>" }
+  | CARET    { VVar "^"  }
   ;

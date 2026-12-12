@@ -1,4 +1,4 @@
-open AlgebraicEffects
+open Aelib
 
 
 
@@ -76,7 +76,7 @@ let expect_fatal_error ?expect_msg name code =
       Printf.printf "%s (expected Fatal_error, but execution succeeded!)\n%!"
         (red "FAILED");
       print_captured raw_err
-  | Error AlgebraicEffects__Utils.Fatal_error ->
+  | Error Aelib__Utils.Fatal_error ->
       begin match expect_msg with
       | Some expected when not (contains_substring ~sub:expected raw_err) ->
           incr failed;

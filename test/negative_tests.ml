@@ -1,4 +1,4 @@
-open AlgebraicEffects
+open Aelib
 #use "./test/testUtils.ml";;
 (* =========================================================================
    1. PARSER / GRAMMAR NEGATIVE TESTS

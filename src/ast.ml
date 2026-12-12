@@ -30,8 +30,9 @@ and value_data =
   | VUnit
   | VBool    of bool
   | VNum     of int
+  | VStr     of string
   | VVar     of var
-  | VLam     of var  * comp
+  | VLam     of var * comp
   | VPair    of value * value
   | VHandler of handler
 
@@ -46,5 +47,5 @@ and op = op_data node
 and op_data =
   | Op of opname;; 
 
-(** Complete programs. They are just expressions in our case *)
+(** Complete programs. They are just computations in our case *)
 type program = comp
