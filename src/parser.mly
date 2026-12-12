@@ -1,7 +1,7 @@
 %token <string> IDENT
 %token <int> NUM
 %token RETURN HANDLER WITH HANDLE DO IN IF THEN ELSE FUN PERFORM
-%token PLUS MINUS MULT DOUBLEEQ NEQ
+%token PLUS MINUS MULT NEQ
 %token TRUE FALSE
 %token EQ 
 %token ARROW BAR
@@ -12,21 +12,17 @@
 
 %start <Ast.program> program
 
-%right ARROW 
-
-%left SEMICOLON
-//%right COMMA
-%nonassoc EQ 
-%left  PLUS MINUS
+%nonassoc IN ELSE HANDLE
+%right ARROW
+%nonassoc EQ
+%nonassoc NEQ DOUBLEEQ
+%left PLUS MINUS
+%left MULT
 
 
 %{
 
 open Ast
-
-let fresh_var= 
-  let r = ref 0 in
-  fun () -> incr r; "#var" ^ string_of_int !r
 
 let make_node data start tail = 
   {
@@ -54,6 +50,21 @@ let return_unit c =
     end_pos = c.end_pos
   }
 
+let desugar_binop (c1 : comp) (bop : value) (c2 : comp) : comp_data =
+  let x1 = Utils.fresh_var () in
+  let x2 = Utils.fresh_var () in
+  let f  = Utils.fresh_var () in
+  let x1_node = make_node (VVar x1) c1 c1 in
+  let x2_node = make_node (VVar x2) c2 c2 in
+  let f_node  = make_node (VVar f) c1 bop in
+  CSeq (x1, c1,
+    make_node (CSeq (x2, c2,
+      make_node (CSeq (f,
+        make_node (CApp (bop, x1_node)) c1 bop,
+        make_node (CApp (f_node, x2_node)) c1 c2
+      )) c1 c2
+    )) c1 c2
+  )
 
 %}
 
@@ -85,45 +96,63 @@ comp:
   ;
 
 comp_data:
+  | c = comp_open_data { c }
+  | c = comp_closed_data { c }
+  | b = binop_term_data { b }
+  ;
+
+comp_open_data:
   | RETURN v=value { CRet(v) }
-  | PERFORM o=op LPAREN v=value SEMICOLON y=IDENT DOT c=comp RPAREN { COpCall(o, v, y, c) }
   | WITH v=value HANDLE c=comp { CHandle(v, c) }
   | d = def { d }
   | IF v=value THEN c1=comp ELSE c2=comp { CIf(v, c1, c2) }
-  | v1=value v2=value {CApp(v1, v2)}
-  | c = comp_simple_data { c } 
   ;
 
-
-comp_simple_data:
+comp_closed_data:
+  | PERFORM o=op LPAREN v=value SEMICOLON y=IDENT DOT c=comp RPAREN { COpCall(o, v, y, c) }
+  | v1=node(value_simple_data) v2=node(value_simple_data) { CApp(v1, v2) }
   | LPAREN c=comp_data RPAREN { c }
-  | v1 = value bop=node(binop) v2 = value {
-    let var0 = fresh_var () in
-    let var0_node = make_node (VVar var0) v1 bop in 
-    CSeq( var0, 
-      make_node (CApp(bop, v1)) v1 bop,
-      make_node (CApp ( var0_node, v2)) bop v2
-    )
-  }
   ;
 
+binop_term_data:
+  | c1 = node(binop_term_data) bop = node(binop) c2 = node(binop_term_data) {
+      desugar_binop c1 bop c2
+    }
+  | c1 = node(binop_operand_data) bop = node(binop) c2 = node(binop_term_data) {
+      desugar_binop c1 bop c2
+    }
+  | c1 = node(binop_term_data) bop = node(binop) c2 = node(binop_operand_data) {
+      desugar_binop c1 bop c2
+    }
+  | c1 = node(binop_operand_data) bop = node(binop) c2 = node(binop_operand_data) {
+      desugar_binop c1 bop c2
+    }
+  ;
 
+binop_operand_data:
+  | v = node(value_simple_data) { CRet v }
+  | c = comp_closed_data { c }
+  ;
 
 value:
   | v = node(value_data) { v }
   ;
 
 value_data:
+  | FUN x=IDENT ARROW c=comp { VLam(x, c) }
+  | v = value_simple_data { v }
+
+value_simple_data:
   | LPAREN RPAREN { VUnit }
   | TRUE  { VBool true }
   | FALSE { VBool false }
   | n = NUM { VNum n }
   | x = IDENT { VVar x }
-  | FUN x=IDENT ARROW c=comp { VLam(x, c) }
   | LPAREN h = handler RPAREN { VHandler h }
   | LPAREN v = value_data RPAREN { v } 
   | LPAREN v1 = value COMMA v2=value RPAREN { VPair(v1, v2) } 
   ;
+
 
 handler:
   | h = node(handler_data) { h }
@@ -156,5 +185,5 @@ binop:
   | PLUS     { VVar "+"  }
   | MINUS    { VVar "-"  }
   | MULT     { VVar "*"  }
-  | DOUBLEEQ { VVar "==" }
+  | EQ       { VVar "=" }
   | NEQ      { VVar "<>" }

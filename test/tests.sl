@@ -1,5 +1,5 @@
-
 (* should first print 2 then 1 *)
+print_endline "Test 1 (reverse print): expected behaviour: should first print 2 then 1";;
 let p = {|
   do res =
     with (handler
@@ -14,11 +14,11 @@ let p = {|
   return res
 |} in
 pipeline_str p;;
-
-
+print_endline "\n----------------------------------------\n";;
 
 
 (* should first print true then false *)
+print_endline "Test 2 (boolean flip): expected behaviour: should first print true then false";;
 let p = {|
 with (handler
   | flip(s; k) -> 
@@ -30,9 +30,20 @@ with (handler
 )
 |} in
 pipeline_str p;;
+print_endline "\n----------------------------------------\n";;
+
+
+(* should print 18 *)
+print_endline "Test 3 (arithmetic precedence): expected behaviour: should print 18";;
+{|
+do x = 1 + 2 + 3 * (6-1) in
+perform print(x; y. return y)
+|} |> pipeline_str;;
+print_endline "\n----------------------------------------\n";;
 
 
 (* should list pythogorean triples up to 14 *)
+print_endline "Test 4 (pythagorean triples): expected behaviour: should list pythogorean triples up to 14";;
 let p = {|
   with (handler
     | num(s; k) ->
@@ -58,7 +69,7 @@ let p = {|
     do c = perform num((); y. return y) in
     do c2 = c * c in
     do LHS = a2 + b2 in
-    do eq = (LHS == c2) in
+    do eq = (LHS = c2) in
     if eq then
       perform print((a, (b, c)); y. return y) 
     else 
@@ -66,9 +77,11 @@ let p = {|
   )
 |} in
 pipeline_str p;;
+print_endline "\n----------------------------------------\n";;
 
 
 (* should print 10 once *)
+print_endline "Test 5 (single resume): expected behaviour: should print 10 once";;
 let p = {|
   do res =
     with (handler
@@ -80,9 +93,11 @@ let p = {|
   perform print(res; y. return y)
 |} in
 pipeline_str p;;
+print_endline "\n----------------------------------------\n";;
 
 
 (* should print 11 once *)
+print_endline "Test 6 (nested handlers): expected behaviour: should print 11 once";;
 let p = {|
   do res =
     with (handler
@@ -99,9 +114,11 @@ let p = {|
   perform print(res; y. return y)
 |} in
 pipeline_str p;;
+print_endline "\n----------------------------------------\n";;
 
 
 (* should print 21 once *)
+print_endline "Test 7 (return clause): expected behaviour: should print 21 once";;
 let p = {|
   do res =
     with (handler
@@ -117,9 +134,11 @@ let p = {|
   perform print(res; y. return y)
 |} in
 pipeline_str p;;
+print_endline "\n----------------------------------------\n";;
 
 
 (* should print 99 once *)
+print_endline "Test 8 (handler scoping): expected behaviour: should print 99 once";;
 let p = {|
   do res =
     with (handler
@@ -137,3 +156,4 @@ let p = {|
   perform print(res; y. return y)
 |} in
 pipeline_str p;;
+print_endline "\n----------------------------------------\n";;

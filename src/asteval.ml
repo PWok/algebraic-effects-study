@@ -176,7 +176,7 @@ let builtins = StrMap.of_list [
     | RNum(n'), RNum(m') -> RNum(n' * m')
     | _ -> failwith "builtins error -- applied a builtin to ill-typed value"
     )));
-  ("==", RMetaFunc (fun n -> RMetaFunc (fun m -> RBool(n = m))));
+  ("=", RMetaFunc (fun n -> RMetaFunc (fun m -> RBool(n = m))));
 ]
 
 

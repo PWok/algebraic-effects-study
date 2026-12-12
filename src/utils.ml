@@ -35,3 +35,8 @@ let report_error_pp start_p end_p fmt =
 (** report an error related to given AST node, and raise Fatal_error *)
 let report_error (node : 'a Ast.node) fmt =
   report_error_pp node.start_pos node.end_pos fmt
+
+
+let fresh_var= 
+  let r = ref 0 in
+  fun () -> incr r; "#var" ^ string_of_int !r

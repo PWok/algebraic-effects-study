@@ -31,7 +31,6 @@ rule token = parse
   | "perform" { PERFORM }
   | "true"    { TRUE }
   | "false"   { FALSE }
-  | "=="      { DOUBLEEQ }
   | "<>"      { NEQ }
   | "="       { EQ }
   | "+"       { PLUS }
