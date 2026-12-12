@@ -1,6 +1,6 @@
 %token <string> IDENT CIDENT
 %token <int> NUM
-%token RETURN HANDLER WITH HANDLE DO IN IF THEN ELSE FUN PERFORM
+%token RETURN HANDLER WITH HANDLE LET IN IF THEN ELSE FUN PERFORM
 %token PLUS MINUS MULT NEQ
 %token TRUE FALSE
 %token EQ 
@@ -83,7 +83,7 @@ program:
   | c = comp EOF { return_unit c }
 
 def:
-  | DO x=IDENT EQ c1=comp IN c2=comp { CSeq(x, c1, c2) }
+  | LET x=IDENT EQ c1=comp IN c2=comp { CSeq(x, c1, c2) }
   ;
 
 comp:

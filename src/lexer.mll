@@ -24,7 +24,7 @@ rule token = parse
   | "handler" { HANDLER }
   | "with"    { WITH }
   | "handle"  { HANDLE }
-  | "do"      { DO }
+  | "let"      { LET }
   | "in"      { IN }
   | "if"      { IF }
   | "then"    { THEN }
