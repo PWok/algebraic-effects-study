@@ -1,7 +1,5 @@
 
-; (executable
 (library
- (public_name algebraic-effects)
  (name aelib)
  (modules :standard \ main)
  )
@@ -10,6 +8,7 @@
 (menhir (modules parser))
 
 (executable
+ (public_name algebraic-effects)
  (name main)
  (modules main)
  (libraries aelib))

@@ -1,1 +1,7 @@
 Based on https://www.eff-lang.org/handlers-tutorial.pdf
+
+
+run examples via
+```sh
+dune exec algebraic-effects -- ./examples/triples.ae
+```

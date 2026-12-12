@@ -1,0 +1,23 @@
+(fun max_n ->
+  with (handler
+    | Num(s; k) ->
+      let rec next n =
+        let b = (n = max_n) in
+        if b then k n 
+        else
+        let _ = k n in
+        let incn = n+1 in
+        next incn
+      in
+      next 1       
+  ) handle (
+    let a = perform Num in
+    let b = perform Num in
+    let c = perform Num in
+    let eq = (a*a + b*b = c*c) in
+    if eq then
+      perform (Print (a, (b, c))) 
+    else 
+      return ()
+  )
+) 14

@@ -38,8 +38,6 @@ let parse s =
 let pipeline fname =
   fname
   |> parse_file
-  (* |> TypeCheck.check_program *)
-  (* |> Eval.eval_program *)
   |> Asteval.eval_prog
 
 let pipeline_str s =
