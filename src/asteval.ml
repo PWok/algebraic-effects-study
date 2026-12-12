@@ -10,6 +10,7 @@ type rvalue =
   | RNum of int
   | RPair of rvalue * rvalue
   | RClosure of var * comp * env
+  | RMetaFunc of (rvalue -> rvalue)
   | RHandler of (var * comp) option * handler_env * env
   | RCont of resume_cont
 
@@ -38,6 +39,7 @@ let rec string_of_rvalue (rv : rvalue) : string =
   | RPair (v1, v2) ->
       Printf.sprintf "(%s, %s)" (string_of_rvalue v1) (string_of_rvalue v2)
   | RClosure _ -> "<closure>"
+  | RMetaFunc _ -> "<meta function>"
   | RHandler _ -> "<handler>"
   | RCont _ -> "<cont>"
 
@@ -68,22 +70,7 @@ let rec eval_value (v: value) (env: env) =
   | VNum x -> RNum x
   | VPair(v1, v2) -> RPair (eval_value v1 env, eval_value v2 env)
   | VLam(x, c) -> RClosure(x, c, env)
-  | VHandler h -> transform_handler h env
-
-
-let eval_binop bop rv1 rv2 c =
-(*   Printf.eprintf "eval_binop: bop=%S rv1=%s rv2=%s\n%!"
-    bop (string_of_rvalue rv1) (string_of_rvalue rv2); *)
-  match bop, rv1, rv2 with
-  | "+", RNum x, RNum y -> RNum (x+y)
-  | "-", RNum x, RNum y -> RNum (x-y)
-  | "*", RNum x, RNum y -> RNum (x*y)
-  | "==", RNum x, RNum y -> RBool (x=y)
-  | "==", RBool x, RBool y -> RBool (x=y)
-  | "<>", RNum x, RNum y -> RBool (x<>y)
-  | "<>", RBool x, RBool y -> RBool (x<>y)
-  | _ -> Utils.report_error c "Binop"
-  
+  | VHandler h -> transform_handler h env  
 
 let find_matching_clause (handler_env: handler_env) (op: op) = 
   let Op(op_name) = op.data in
@@ -96,11 +83,6 @@ let rec eval_cps (c: comp) (env: env) (ret_cont: ret_cont) (eff_cont: eff_cont) 
   match c.data with 
   | CRet v -> 
     let rv = eval_value v env in
-    ret_cont rv 
-  | CBinop(op, v1, v2) -> 
-    let rv1 = eval_value v1 env in
-    let rv2 = eval_value v2 env in
-    let rv = eval_binop op rv1 rv2 c in
     ret_cont rv
   | CIf(v, c1, c2) -> 
     begin match eval_value v env with 
@@ -116,6 +98,8 @@ let rec eval_cps (c: comp) (env: env) (ret_cont: ret_cont) (eff_cont: eff_cont) 
         eval_cps body (StrMap.add x rv2 clos_env) ret_cont eff_cont
       | RCont k_fn ->
         k_fn rv2 ret_cont eff_cont
+      | RMetaFunc mf ->
+        ret_cont (mf rv2)
       | _ ->
         Utils.report_error c "Applying not a function"
     end
@@ -170,8 +154,40 @@ let rec top_eff_cont (ef : effect_info) : comp_result =
   | _ ->
       Effect ef
 
+
+
+
+let builtins = StrMap.of_list [
+  ("+", RMetaFunc (fun n -> RMetaFunc (fun m ->
+    (* Printf.eprintf "builtin %s, %s\n" (string_of_rvalue n) (string_of_rvalue m); *)
+    match n, m with 
+    | RNum(n'), RNum(m') -> RNum(n' + m')
+    | _ -> failwith "builtins error -- applied a builtin to ill-typed value"
+    )));
+  ("-", RMetaFunc (fun n -> RMetaFunc (fun m ->
+    (* Printf.eprintf "builtin %s, %s\n" (string_of_rvalue n) (string_of_rvalue m); *)
+    match n, m with 
+    | RNum(n'), RNum(m') -> RNum(n' - m')
+    | _ -> failwith "builtins error -- applied a builtin to ill-typed value"
+    )));
+  ("*", RMetaFunc (fun n -> RMetaFunc (fun m ->
+    (* Printf.eprintf "builtin %s, %s\n" (string_of_rvalue n) (string_of_rvalue m); *)
+    match n, m with 
+    | RNum(n'), RNum(m') -> RNum(n' * m')
+    | _ -> failwith "builtins error -- applied a builtin to ill-typed value"
+    )));
+  ("==", RMetaFunc (fun n -> RMetaFunc (fun m -> RBool(n = m))));
+]
+
+
+
+let init_env = 
+  builtins
+
+
+
 let eval_prog (p: program) : rvalue = 
-  match eval_cps p StrMap.empty (fun rv -> Done rv) top_eff_cont with
+  match eval_cps p init_env (fun rv -> Done rv) top_eff_cont with
   | Done r -> r
   | Effect _ -> failwith "returned with unhandled effect"
 

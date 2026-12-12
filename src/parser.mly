@@ -24,6 +24,17 @@
 
 open Ast
 
+let fresh_var= 
+  let r = ref 0 in
+  fun () -> incr r; "#var" ^ string_of_int !r
+
+let make_node data start tail = 
+  {
+    data = data;
+    start_pos = start.start_pos;
+    end_pos = tail.end_pos;
+  }
+
 
 let return_unit c = 
   let v = {
@@ -86,17 +97,14 @@ comp_data:
 
 comp_simple_data:
   | LPAREN c=comp_data RPAREN { c }
-  | v1 = value bop=binop v2 = value { CBinop(bop, v1, v2) }
-/*   | v1 = value bop=node(binop) v2 = value { 
-    CApp (
-      {
-        data = CApp(bop, v1);
-        start_pos = v1.start_pos;
-        end_pos = bop.end_pos
-      },
-      v2
-    ) 
-  } */
+  | v1 = value bop=node(binop) v2 = value {
+    let var0 = fresh_var () in
+    let var0_node = make_node (VVar var0) v1 bop in 
+    CSeq( var0, 
+      make_node (CApp(bop, v1)) v1 bop,
+      make_node (CApp ( var0_node, v2)) bop v2
+    )
+  }
   ;
 
 
@@ -145,8 +153,8 @@ op_data:
 
 %inline
 binop:
-  | PLUS     { "+"  }
-  | MINUS    { "-"  }
-  | MULT     { "*"  }
-  | DOUBLEEQ { "==" }
-  | NEQ      { "<>" }
+  | PLUS     { VVar "+"  }
+  | MINUS    { VVar "-"  }
+  | MULT     { VVar "*"  }
+  | DOUBLEEQ { VVar "==" }
+  | NEQ      { VVar "<>" }

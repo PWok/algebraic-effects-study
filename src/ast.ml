@@ -10,7 +10,7 @@ type 'a node = {
 (** Variables are represented as strings *)
 type var = string
 
-
+type opname = string
 
 (** Computations. Each node stores additional information about the location
  * in the source, just to be able to produce better error messages. *)
@@ -22,7 +22,6 @@ and comp_data =
   | CIf     of value * comp * comp
   | CApp    of value * value
   | CHandle of value * comp
-  | CBinop  of var * value * value
 
 
 and value = value_data node 
@@ -44,7 +43,7 @@ and handler_clause = (op * var * var * comp)
 
 and op = op_data node
 and op_data =
-  | Op of var;; 
+  | Op of opname;; 
 
 (** Complete programs. They are just expressions in our case *)
 type program = comp
