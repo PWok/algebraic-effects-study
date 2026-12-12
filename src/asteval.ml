@@ -11,7 +11,7 @@ type rvalue =
   | RPair of rvalue * rvalue
   | RClosure of var * comp * env
   | RHandler of (var * comp) option * handler_env * env
-  | RCont of (rvalue -> ret_cont -> comp_result)
+  | RCont of resume_cont
 
 and comp_result = 
   | Done of rvalue
@@ -20,11 +20,12 @@ and comp_result =
 and effect_info = {
       op_node    : op;
       argv       : rvalue;
-      cont       : ret_cont;
+      cont       : resume_cont;
     }
 
 and ret_cont = rvalue -> comp_result
 and eff_cont = effect_info -> comp_result
+and resume_cont = rvalue -> ret_cont -> eff_cont -> comp_result
 
 and env = rvalue StrMap.t
 
@@ -114,47 +115,46 @@ let rec eval_cps (c: comp) (env: env) (ret_cont: ret_cont) (eff_cont: eff_cont) 
       | RClosure (x, body, clos_env) ->
         eval_cps body (StrMap.add x rv2 clos_env) ret_cont eff_cont
       | RCont k_fn ->
-        k_fn rv2 ret_cont
+        k_fn rv2 ret_cont eff_cont
       | _ ->
         Utils.report_error c "Applying not a function"
     end
   | CSeq(x, c1, c2) ->
-    let ret_cont' rv1 = eval_cps c2 (StrMap.add x rv1 env) ret_cont eff_cont in
-    eval_cps c1 env ret_cont' eff_cont
-  | COpCall(op, v, y, cont) -> 
+    let rec seq_ret k_ret k_eff = fun rv1 ->
+      eval_cps c2 (StrMap.add x rv1 env) k_ret k_eff
+    and seq_eff k_ret k_eff = fun ef ->
+      let wrap_cont arg caller_ret caller_eff =
+        ef.cont arg (seq_ret caller_ret caller_eff) (seq_eff caller_ret caller_eff)
+      in
+      k_eff { ef with cont = wrap_cont }
+    in
+    eval_cps c1 env (seq_ret ret_cont eff_cont) (seq_eff ret_cont eff_cont)
+  | COpCall(op, v, y, cont) ->
     let argv = eval_value v env in
-    let resume_cont rv' = eval_cps cont (StrMap.add y rv' env) ret_cont eff_cont in
-    eff_cont {op_node = op; argv = argv; cont=resume_cont}
+    let resume_cont rv' k_ret k_eff =
+      eval_cps cont (StrMap.add y rv' env) k_ret k_eff
+    in
+    eff_cont { op_node = op; argv = argv; cont = resume_cont }
   | CHandle (v, c') ->
     begin match eval_value v env with
     | RHandler (ret_clause, op_clause_env, h_env) ->
-        let rec run_ret k_ret rv =
-          match ret_clause with
-          | None         -> k_ret rv
-          | Some (x, cr) -> eval_cps cr (StrMap.add x rv h_env) k_ret eff_cont
-        and run_eff k_ret ef =
-          match find_matching_clause op_clause_env ef.op_node with
-          | None ->
-              let wrapped_resume arg caller_ret =
-                match ef.cont arg with
-                | Done r     -> caller_ret r
-                | Effect ef2 -> run_eff caller_ret ef2
-              in
-              eff_cont { ef with cont = fun arg -> wrapped_resume arg k_ret }
-          | Some (x, k, ci) ->
-              let k_val = RCont (fun arg caller_ret ->
-                match ef.cont arg with
-                | Done r     -> caller_ret r
-                | Effect ef2 -> run_eff caller_ret ef2
-              ) in
-              let env' =
-                h_env
-                |> StrMap.add x ef.argv
-                |> StrMap.add k k_val
-              in
-              eval_cps ci env' k_ret eff_cont
+      let rec run_ret k_ret k_eff = fun rv ->
+        match ret_clause with
+        | None         -> k_ret rv
+        | Some (x, cr) -> eval_cps cr (StrMap.add x rv h_env) k_ret k_eff
+      and run_eff k_ret k_eff = fun ef ->
+        let wrap_cont arg caller_ret caller_eff =
+          ef.cont arg (run_ret caller_ret caller_eff) (run_eff caller_ret caller_eff)
         in
-        eval_cps c' env (run_ret ret_cont) (run_eff ret_cont)
+        match find_matching_clause op_clause_env ef.op_node with
+        | None ->
+          k_eff { ef with cont = wrap_cont }
+        | Some (x, k, ci) ->
+          let env' = StrMap.add x ef.argv h_env in
+          let env' = StrMap.add k (RCont wrap_cont) env' in
+          eval_cps ci env' k_ret k_eff
+      in
+      eval_cps c' env (run_ret ret_cont eff_cont) (run_eff ret_cont eff_cont)
     | _ ->
         Utils.report_error c "Trying to handle an effect with a value that isnt a handler"
     end
@@ -166,10 +166,7 @@ let rec top_eff_cont (ef : effect_info) : comp_result =
   match op_name with
   | "print" ->
       Printf.printf "%s\n%!" (string_of_rvalue ef.argv);
-      begin match ef.cont RUnit with
-      | Done r -> Done r
-      | Effect ef2 -> top_eff_cont ef2
-      end
+      ef.cont RUnit (fun rv -> Done rv) top_eff_cont
   | _ ->
       Effect ef
 
@@ -177,3 +174,5 @@ let eval_prog (p: program) : rvalue =
   match eval_cps p StrMap.empty (fun rv -> Done rv) top_eff_cont with
   | Done r -> r
   | Effect _ -> failwith "returned with unhandled effect"
+
+  
