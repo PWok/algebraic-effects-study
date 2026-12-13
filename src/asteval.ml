@@ -1,54 +1,10 @@
 open Ast
+open RuntimeValues
 
-module StrMap = Map.Make(String)
 
-type handler_env = (var*var*comp) StrMap.t
-
-type rvalue = 
-  | RUnit
-  | RBool of bool
-  | RNum of int
-  | RString of string
-  | RPair of rvalue * rvalue
-  | RClosure of var * comp * env
-  | RRecClosure of string * string * comp * env
-  | RMetaFunc of (rvalue -> rvalue)
-  | RHandler of (var * comp) option * handler_env * env
-  | RCont of resume_cont
-
-and comp_result = 
-  | Done of rvalue
-  | Effect of effect_info
-
-and effect_info = {
-      op_node    : op;
-      argv       : rvalue;
-      cont       : resume_cont;
-    }
-
-and ret_cont = rvalue -> comp_result
-and eff_cont = effect_info -> comp_result
-and resume_cont = rvalue -> ret_cont -> eff_cont -> comp_result
-
-and env = rvalue StrMap.t
 
 
 (* TODO: evaluator should throw different Exception types then parser... *)
-
-let rec string_of_rvalue (rv : rvalue) : string =
-  match rv with
-  | RUnit -> "()"
-  | RBool b -> string_of_bool b
-  | RNum n -> string_of_int n
-  | RString s -> "\"" ^ s ^ "\""
-  | RPair (v1, v2) ->
-      Printf.sprintf "(%s, %s)" (string_of_rvalue v1) (string_of_rvalue v2)
-  | RClosure _ -> "<closure>"
-  | RRecClosure _ -> "<rec closure>"
-  | RMetaFunc _ -> "<meta function>"
-  | RHandler _ -> "<handler>"
-  | RCont _ -> "<cont>"
-
 
 let transform_handler (h: handler) (env: env) : rvalue = 
   let inner (cls: handler_clause list) : handler_env =
@@ -171,47 +127,8 @@ let rec top_eff_cont (ef : effect_info) : comp_result =
       Effect ef
 
 
-
-
-let builtins = StrMap.of_list [
-  ("+", RMetaFunc (fun n -> RMetaFunc (fun m ->
-    match n, m with 
-    | RNum(n'), RNum(m') -> RNum(n' + m')
-    | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
-    )));
-  ("-", RMetaFunc (fun n -> RMetaFunc (fun m ->
-    match n, m with 
-    | RNum(n'), RNum(m') -> RNum(n' - m')
-    | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
-    )));
-  ("*", RMetaFunc (fun n -> RMetaFunc (fun m ->
-    match n, m with 
-    | RNum(n'), RNum(m') -> RNum(n' * m')
-    | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
-    )));
-  ("=", RMetaFunc (fun n -> RMetaFunc (fun m -> RBool(n = m))));
-  ("<>", RMetaFunc (fun n -> RMetaFunc (fun m -> RBool(n <> m))));
-  ("fst", RMetaFunc (fun x -> 
-    match x with 
-    | RPair(rv, _) -> rv
-    | _ -> Utils.report_error_no_pos "builtins error -- applied fst to not-pair (%s)" (string_of_rvalue x)
-    ));
-  ("snd", RMetaFunc (fun x -> 
-    match x with 
-    | RPair(_, rv) -> rv
-    | _ -> Utils.report_error_no_pos "builtins error -- applied snd to not-pair (%s)" (string_of_rvalue x)
-    ));
-  ("^", RMetaFunc (fun n -> RMetaFunc (fun m ->
-    match n, m with 
-    | RString x, RString y -> RString (x^y)
-    | _ -> Utils.report_error_no_pos "builtins error -- applied a builtin to ill-typed value"
-    )));
-]
-
-
-
-let init_env = 
-  builtins
+let init_env =
+  Builtins.builtins
 
 
 
