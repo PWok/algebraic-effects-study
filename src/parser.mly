@@ -83,6 +83,26 @@ let make_seq (defs: global_def list) (u: comp) =
         make_node (CLetRec(f, x, c, acc)) c acc
     ) defs u
 
+;;
+
+let desugar_let (args: var node list) c1 = 
+  let body = List.fold_right (fun arg acc -> 
+    make_node (CRet(
+      make_node (VLam(arg.data, acc)) arg arg
+    )) arg arg
+    ) args c1
+  in
+  body
+
+let desugar_toplevel_let (args: var node list) c1 = 
+  let body = List.fold_right (fun arg acc -> 
+    make_node (CRet(
+      make_node (VLam(arg.data, acc)) arg arg
+    )) arg arg
+    ) args c1
+  in
+  body
+
 %}
 
 %%
@@ -112,13 +132,19 @@ structure:
   ;
 structure_tail:
   | LET x=IDENT EQ c1=comp s=structure_tail { DSeq(x, c1) :: s }
-  | LET REC f=IDENT x=IDENT c1=comp s=structure_tail { DLetRec(f, x, c1) :: s }
+  | LET x=IDENT args=nonempty_list(node(arg)) EQ c1=comp s=structure_tail { (DSeq(x, desugar_toplevel_let args c1)) :: s }
+  | LET REC f=IDENT x=IDENT EQ c1=comp s=structure_tail { DLetRec(f, x, c1) :: s }
+  | LET REC f=IDENT x=IDENT args=nonempty_list(node(arg)) EQ c1=comp s=structure_tail { DLetRec(f, x, desugar_toplevel_let args c1) :: s }
   | SEMISEMI s=structure { s }
   | EOF                  { [] }
   ;
 
 /* program:
   | c = comp EOF { return_unit c } */
+
+arg:
+  | x=IDENT { x }
+  ;
 
 comp:
   | c = node(comp_data) { c }
@@ -130,11 +156,14 @@ comp_data:
   | b = binop_term_data { b }
   ;
 
+/* TODO:  sugared application */
 comp_open_data:
   | RETURN v=value { CRet(v) }
   | WITH v=value HANDLE c=comp { CHandle(v, c) }
   | LET x=IDENT EQ c1=comp IN c2=comp { CSeq(x, c1, c2) }
+  | LET x=IDENT args=nonempty_list(node(arg)) EQ c1=comp IN c2=comp { CSeq(x, desugar_let args c1, c2) }
   | LET REC f=IDENT x=IDENT EQ c1=comp IN c2=comp { CLetRec(f, x, c1, c2) }
+  | LET REC f=IDENT x=IDENT args=nonempty_list(node(arg)) EQ c1=comp IN c2=comp { CLetRec(f, x, desugar_let args c1, c2) }
   | IF v=value THEN c1=comp ELSE c2=comp { CIf(v, c1, c2) }
   ;
 

@@ -321,6 +321,52 @@ expect_output "Test 13b (handle return with strings)" ~expected:"\"12345\"" {|
   perform (Print n)
 |};;
 
+expect_output "Test 14a (sugared let)" ~expected:"2" {|
+  let f x y =
+    x-y
+  in
+  let t = f 5 in
+  let n = t 3 in
+  perform (Print n)
+|};;
+
+expect_output "Test 14b (sugared toplevel let)" ~expected:"2" {|
+  let f x y =
+    x-y
+  let t = f 5 
+  let n = t 3;;
+  perform (Print n)
+|};;
+
+expect_output "Test 14c (sugared let rec)" ~expected:"5" {|
+  let rec f x y =
+    let t = (x = 0) in
+    if t then return y 
+    else
+    let y = y+1 in
+    let t = f 0 in
+    t y
+    in
+  let t = f 5 in
+  let n = t 4 in
+  perform (Print n)
+|};;
+
+expect_output "Test 14d (sugared toplevel let rec)" ~expected:"5" {|
+  let rec f x y =
+    let t = (x = 0) in
+    if t then return y 
+    else
+    let y = y+1 in
+    let t = f 0 in
+    t y
+
+  let t = f 5 
+  let n = t 4 ;;
+  perform (Print n)
+|};;
+
+(* TODO: more tests for sugred `let`s and `let rec`s *)
 
 let () =
   Printf.printf "\nResults: %s, %s\n"
